@@ -172,6 +172,9 @@ html:not([data-os="mobile"]) .for-mobile, [data-os="mobile"] .for-unknown,
 .needs { margin-top: 8px; font-size: .9375rem; line-height: 1.45; }
 .file { display: block; }
 .aside { margin-top: 22px; font-size: .9375rem; }
+/* Hidden once the button for macOS leads to the file. It keeps its place, so nothing moves. */
+.older { margin-top: 6px; }
+.older[data-older="known"] { visibility: hidden; }
 
 @media (min-width: 480px) {
   html:not([data-os="windows"], [data-os="macos"], [data-os="linux"]) .systems li {
@@ -188,6 +191,7 @@ html:not([data-os="mobile"]) .for-mobile, [data-os="mobile"] .for-unknown,
 }
 
 /* The visitor's own system: first, and the only one in green. The others are just named; screen readers get it all. */
+.unseen,
 [data-os="windows"] .systems li:not([data-system="windows"]) .verb,
 [data-os="macos"] .systems li:not([data-system="macos"]) .verb,
 [data-os="linux"] .systems li:not([data-system="linux"]) .verb {
@@ -300,6 +304,7 @@ html:not([data-os="mobile"]) .for-mobile, [data-os="mobile"] .for-unknown,
 .check dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; margin-top: 32px; }
 .check dt { margin-bottom: 10px; color: var(--cream); font-weight: 800; }
 .check dd { font-size: .9375rem; }
+.check dd p { margin-bottom: 10px; }
 pre {
   overflow-x: auto;
   margin-bottom: 10px;

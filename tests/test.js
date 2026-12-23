@@ -3,18 +3,18 @@
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const { start, headersFor, PUBLIC } = require('./serve.js');
 
 const LATEST = 'https://github.com/PNRxA/lily-launcher/releases/latest';
-const API = 'https://api.github.com/repos/PNRxA/lily-launcher/releases/latest';
+const API = 'https://api.github.com/repos/PNRxA/lily-launcher/releases?per_page=30';
 const FILES = 'https://github.com/PNRxA/lily-launcher/releases/download/v0.1.1/';
-const NAMES = {
-  windows: 'lily-launcher-0.1.1-windows-x86_64.zip',
-  macos: 'lily-launcher-0.1.1-macos-universal.zip',
-  linux: 'lily-launcher-0.1.1-linux-x86_64.tar.gz',
-};
+const SUFFIXES = { windows: '-windows-x86_64.zip', macos: '-macos-universal.zip', linux: '-linux-x86_64.tar.gz' };
+const nameOf = (id, version) => `lily-launcher-${version}${SUFFIXES[id]}`;
+const NAMES = Object.fromEntries(Object.keys(SUFFIXES).map((id) => [id, nameOf(id, '0.1.1')]));
+const BYTES = { windows: 5770487, macos: 11318044, linux: 7705981 };
 const SIZES = { windows: '5.8 MB', macos: '11.3 MB', linux: '7.7 MB' };
 const TITLES = { windows: 'Windows', macos: 'macOS', linux: 'Linux' };
 const SYSTEMS = Object.keys(NAMES);
@@ -36,11 +36,15 @@ const AGENTS = {
   ipados: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
 };
 
-const asset = (name, size) => ({ name, size, state: 'uploaded', browser_download_url: FILES + name });
-const good = () => ({
-  tag_name: 'v0.1.1',
-  assets: [asset(NAMES.linux, 7705981), asset(NAMES.macos, 11318044), asset(NAMES.windows, 5770487), asset('SHA256SUMS', 317)],
-});
+/** A release as GitHub describes it, with files for some systems and the checksums. */
+function release(version, systems = SYSTEMS, { sums = true, ...rest } = {}) {
+  const names = [...[...systems].map((id) => [nameOf(id, version), BYTES[id]]), ...(sums ? [['SHA256SUMS', 317]] : [])];
+  const assets = names.map(([name, size]) => ({
+    name, size, state: 'uploaded', browser_download_url: `https://github.com/PNRxA/lily-launcher/releases/download/v${version}/${name}`,
+  }));
+  return { tag_name: `v${version}`, draft: false, prerelease: false, assets, ...rest };
+}
+const good = () => [release('0.1.1')];
 const cors = { 'access-control-allow-origin': '*' };
 const json = (body) => (route) => route.fulfill({ json: body, headers: cors });
 const fails = (status) => ({ api: (route) => route.fulfill({ status, json: {}, headers: cors }), expected: [`status of ${status}`] });
@@ -86,7 +90,8 @@ async function visit(options, check) {
 const links = (page) => page.evaluate(() => ({
   os: document.documentElement.dataset.os,
   shown: [...document.querySelectorAll('.notice')].filter((n) => n.checkVisibility()).map((n) => n.className),
-  sums: [...document.querySelectorAll('[data-asset="SHA256SUMS"]')].map((a) => a.href),
+  sums: Object.fromEntries([...document.querySelectorAll('[data-sums]')].map((a) => [a.dataset.sums, `${a.textContent} ${a.href}`])),
+  older: getComputedStyle(document.querySelector('.older')).visibility === 'visible',
   systems: [...document.querySelectorAll('[data-system]')].map((li) => {
     const button = li.querySelector('.button'), box = button.getBoundingClientRect();
     return {
@@ -96,9 +101,9 @@ const links = (page) => page.evaluate(() => ({
   }),
 }));
 
-function isLive(system) {
-  assert.equal(system.href, FILES + NAMES[system.id]);
-  assert.equal(system.text, `Download for ${TITLES[system.id]} v0.1.1 · ${SIZES[system.id]}`);
+function isLive(system, version = '0.1.1') {
+  assert.equal(system.href, `https://github.com/PNRxA/lily-launcher/releases/download/v${version}/${nameOf(system.id, version)}`);
+  assert.equal(system.text, `Download for ${TITLES[system.id]} v${version} · ${SIZES[system.id]}`);
 }
 function isFallback(system) {
   assert.equal(system.href, LATEST);
@@ -110,10 +115,29 @@ function areEqual(found) {
 }
 async function allFallback(page) {
   const found = await links(page);
+  assert.equal(found.systems.length, 3);
   found.systems.forEach(isFallback);
-  assert.deepEqual(found.sums, [LATEST, LATEST]);
+  SYSTEMS.forEach((id) => assert.equal(found.sums[id], sumsFallback(id)));
+  assert.ok(found.older, 'no word about older releases');
 }
-const allLiveBut = (id) => async (page) => (await links(page)).systems.forEach((s) => (s.id === id ? isFallback(s) : isLive(s)));
+const sumsFallback = (id) => `Checksums for ${TITLES[id]} (release page) ${LATEST}`;
+
+/** Which version each system is to get, with the checksums of the same release; null for none. */
+const gets = (wanted) => async (page) => {
+  const found = await links(page);
+  assert.equal(found.systems.length, 3);
+  for (const system of found.systems) {
+    const version = wanted[system.id];
+    if (version) isLive(system, version);
+    else isFallback(system);
+    assert.equal(found.sums[system.id], version
+      ? `Checksums for ${TITLES[system.id]} (v${version}) https://github.com/PNRxA/lily-launcher/releases/download/v${version}/SHA256SUMS`
+      : sumsFallback(system.id));
+  }
+  assert.equal(found.older, !wanted.macos, 'the line about older releases');
+};
+const every = (version) => ({ windows: version, macos: version, linux: version });
+const allLiveBut = (id) => gets({ ...every('0.1.1'), [id]: null });
 
 // Systems
 
@@ -130,8 +154,7 @@ for (const id of SYSTEMS) {
     }
     assert.equal(others[0].height, others[1].height);
     assert.equal(others[0].top, others[1].top);
-    found.systems.forEach(isLive);
-    assert.deepEqual(found.sums, [`${FILES}SHA256SUMS`, `${FILES}SHA256SUMS`]);
+    await gets(every('0.1.1'))(page);
   }));
 }
 test('a Windows laptop with a touchscreen is a computer', () => visit({ touch: 10 }, async (page) => assert.equal((await links(page)).os, 'windows')));
@@ -142,7 +165,7 @@ for (const id of ['android', 'androidTablet', 'iphone', 'oldIpad', 'ipados']) {
     assert.equal(found.os, 'mobile');
     assert.deepEqual(found.shown, ['notice for-mobile']);
     areEqual(found);
-    found.systems.forEach(isLive);
+    await gets(every('0.1.1'))(page);
   }));
 }
 for (const id of ['chromeos', 'freebsd', 'armLinux', 'television', 'nothing']) {
@@ -181,30 +204,67 @@ test('no answer: gives up after 6 seconds, and a late one changes nothing', asyn
 });
 
 const nonsense = {
-  'not JSON': '<html>oops</html>', empty: '', null: 'null', 'a list': '[]', 'no assets': '{"tag_name":"v0.1.1"}',
-  'assets of the wrong kind': '{"tag_name":"v0.1.1","assets":7}', 'no version': JSON.stringify({ assets: good().assets }),
-  'markup as version': JSON.stringify({ ...good(), tag_name: 'v1.0.0<img src=x>' }), 'odd assets': '{"tag_name":"v0.1.1","assets":[null,3,{},{"name":5}]}',
+  'not JSON': '<html>oops</html>', empty: '', null: 'null', 'an empty list': '[]', 'an object': JSON.stringify(good()[0]), 'no assets': '[{"tag_name":"v0.1.1"}]',
+  'assets of the wrong kind': '[{"tag_name":"v0.1.1","assets":7}]', 'no version': JSON.stringify([{ assets: good()[0].assets }]),
+  'markup as version': JSON.stringify([{ ...good()[0], tag_name: 'v0.1.1<img src=x>' }]), 'odd assets': '[{"tag_name":"v0.1.1","assets":[null,3,{},{"name":5}]}]',
 };
 for (const [name, body] of Object.entries(nonsense)) {
   test(`malformed: ${name}`, () => visit({ api: (route) => route.fulfill({ body, contentType: 'application/json', headers: cors }) }, allFallback));
 }
 for (const id of SYSTEMS) {
   test(`only the file for ${id} is missing`, () => {
-    const answer = good();
-    answer.assets = answer.assets.filter((a) => a.name !== NAMES[id]);
+    const answer = [release('0.1.1', SYSTEMS.filter((s) => s !== id))];
     return visit({ api: json(answer) }, allLiveBut(id));
   });
 }
 test('a file that is still being uploaded is left out', () => {
   const answer = good();
-  answer.assets[0].state = 'starter';
+  answer[0].assets.find((a) => a.name === NAMES.linux).state = 'starter';
   return visit({ api: json(answer) }, allLiveBut('linux'));
 });
 test('without a size only the version is shown', () => {
   const answer = good();
-  answer.assets.forEach((a) => { a.size = 'big'; });
+  answer[0].assets.forEach((a) => { a.size = 'big'; });
   return visit({ api: json(answer) }, async (page) => assert.equal((await links(page)).systems[0].text, 'Download for Windows v0.1.1'));
 });
+
+// Which release
+
+const noMac = ['windows', 'linux'];
+for (const [name, answer, wanted] of [
+  ['the newest has no Mac file yet', [release('0.1.2', noMac), release('0.1.1')], { ...every('0.1.2'), macos: '0.1.1' }],
+  ['the Mac file is in both', [release('0.1.2'), release('0.1.1')], every('0.1.2')],
+  ['three systems, three releases', [release('0.3.0', ['linux']), release('0.2.0', ['macos']), release('0.1.0', ['windows'])], { windows: '0.1.0', macos: '0.2.0', linux: '0.3.0' }],
+  ['no release has a Mac file', [release('0.1.2', noMac), release('0.1.1', noMac)], { ...every('0.1.2'), macos: null }],
+  ['0.10.0 is newer than 0.9.0, listed first', [release('0.10.0'), release('0.9.0')], every('0.10.0')],
+  ['0.10.0 is newer than 0.9.0, listed last', [release('0.9.0'), release('0.10.0')], every('0.10.0')],
+  ['1.0.0 is newer than 0.99.99', [release('0.99.99'), release('1.0.0'), release('0.100.0')], every('1.0.0')],
+  ['the date does not matter', [release('0.1.1', SYSTEMS, { published_at: '2030-01-01T00:00:00Z' }), release('0.1.2', SYSTEMS, { published_at: '2020-01-01T00:00:00Z' })], every('0.1.2')],
+  ['drafts and prereleases do not count', [release('0.4.0', SYSTEMS, { draft: true }), release('0.3.0', SYSTEMS, { prerelease: true }), release('0.2.0-rc.1'), release('0.1.1')], every('0.1.1')],
+  ['only drafts and prereleases', [release('0.4.0', SYSTEMS, { draft: true }), release('0.3.0', SYSTEMS, { prerelease: true })], every(null)],
+  ...[null, 7, 'v0.1.2', {}, { tag_name: 'v0.1.2' }, { tag_name: 'v0.1.2', assets: null }, { tag_name: 5, assets: [] }, { ...release('0.1.2'), tag_name: 'newest' }]
+    .map((odd) => [`a malformed one in the middle: ${JSON.stringify(odd).slice(0, 40)}`, [release('0.1.3', ['linux']), odd, release('0.1.1')], { ...every('0.1.1'), linux: '0.1.3' }]),
+]) test(`releases: ${name}`, () => visit({ api: json(answer) }, gets(wanted)));
+
+test('releases: files with the address of another release are left out', () => {
+  const answer = [release('0.1.2'), release('0.1.1')];
+  answer[0].assets = release('0.1.1').assets.map((a) => ({ ...a, name: a.name.replace('0.1.1', '0.1.2') }));
+  answer[0].assets.push(...release('0.1.0').assets);
+  return visit({ api: json(answer) }, gets(every('0.1.1')));
+});
+test('checksums: without a list, the page of that release', () => visit({ api: json([release('0.1.2', noMac, { sums: false }), release('0.1.1')]) }, async (page) => {
+  const { sums, systems } = await links(page);
+  systems.forEach((s) => isLive(s, s.id === 'macos' ? '0.1.1' : '0.1.2'));
+  assert.deepEqual(sums, {
+    windows: 'Checksums for Windows (page of v0.1.2) https://github.com/PNRxA/lily-launcher/releases/tag/v0.1.2',
+    macos: `Checksums for macOS (v0.1.1) ${FILES}SHA256SUMS`,
+    linux: 'Checksums for Linux (page of v0.1.2) https://github.com/PNRxA/lily-launcher/releases/tag/v0.1.2',
+  });
+}));
+test('the word about older releases leads to all of them', () => visit({ javaScriptEnabled: false, asks: 0 }, async (page) => {
+  assert.equal(await page.locator('.older').isVisible(), true);
+  assert.equal(await page.locator('.older a').getAttribute('href'), 'https://github.com/PNRxA/lily-launcher/releases');
+}));
 
 for (const url of [
   `https://example.com/${NAMES.windows}`,
@@ -214,12 +274,14 @@ for (const url of [
   `https://github.com/someone/lily-launcher/releases/download/v0.1.1/${NAMES.windows}`,
   `https://github.com/PNRxA/lily-launcher/releases/download/../../../../someone/x/${NAMES.windows}`,
   `https://github.com/PNRxA/lily-launcher/releases/download/%2e%2e/%2e%2e/${NAMES.windows}`,
+  `https://github.com/PNRxA/lily-launcher/releases/download/v0.1.0/${NAMES.windows}`,
+  `https://github.com/PNRxA/lily-launcher/releases/download/v0.1.1/../v0.1.0/${NAMES.windows}`,
   `${FILES}something-else.exe`,
   `javascript:alert(1)//${FILES}${NAMES.windows}`,
 ]) {
   test(`hostile address: ${url}`, () => {
     const answer = good();
-    answer.assets[2].browser_download_url = url;
+    answer[0].assets.find((a) => a.name === NAMES.windows).browser_download_url = url;
     return visit({ api: json(answer) }, allLiveBut('windows'));
   });
 }
@@ -227,7 +289,7 @@ for (const url of [
 test('a good answer is kept for a while, and not for longer', () => visit({ asks: 2 }, async (page, requests) => {
   const asked = () => requests.filter((u) => u === API).length;
   await page.reload({ waitUntil: 'networkidle' });
-  (await links(page)).systems.forEach(isLive);
+  await gets(every('0.1.1'))(page);
   assert.equal(asked(), 1);
   await page.evaluate(() => {
     const [key] = Object.keys(sessionStorage);
@@ -236,11 +298,31 @@ test('a good answer is kept for a while, and not for longer', () => visit({ asks
   await page.reload({ waitUntil: 'networkidle' });
   assert.equal(asked(), 2);
 }));
-test('what is kept is checked as well', () => visit({
-  asks: 0,
-  init: () => sessionStorage.setItem('lily-launcher-release', JSON.stringify({ at: Date.now(), answer: { tag_name: 'v9.9.9', assets: [
-    { name: 'lily-launcher-9.9.9-windows-x86_64.zip', browser_download_url: 'https://example.com/lily-launcher-9.9.9-windows-x86_64.zip' }] } })),
-}, allFallback));
+// Each of them would be fresh. Only a sound one may be used; otherwise GitHub is asked.
+const kept = (found) => ['lily-launcher-downloads', { at: Date.now(), found }];
+const file = { tag: 'v9.9.9', name: nameOf('windows', '9.9.9'), size: 5770487, sums: true };
+for (const [name, [key, value]] of Object.entries({
+  'the answer of the former script': ['lily-launcher-release', { at: Date.now(), answer: { tag_name: 'v9.9.9', assets: release('9.9.9').assets } }],
+  'the same under the new key': ['lily-launcher-downloads', { at: Date.now(), answer: { tag_name: 'v9.9.9', assets: release('9.9.9').assets } }],
+  'a tag that leads elsewhere': kept({ windows: { ...file, tag: '../../../../someone/x' } }),
+  'a file name that leads elsewhere': kept({ windows: { ...file, name: `lily-launcher-/../../../${file.name}` } }),
+  'a file for another system': kept({ windows: { ...file, name: nameOf('linux', '9.9.9') } }),
+  'a system that does not exist': kept({ amiga: file }),
+  'something else': kept({ windows: null }),
+  'nothing': ['lily-launcher-downloads', null],
+})) {
+  const init = `if (!sessionStorage.length) sessionStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(JSON.stringify(value))})`;
+  test(`kept from before: ${name}`, () => visit({ init }, gets(every('0.1.1'))));
+}
+test('kept from before: a sound one is used, and holds no more than needed', async () => {
+  const init = `sessionStorage.setItem('lily-launcher-downloads', ${JSON.stringify(JSON.stringify(kept({ windows: file })[1]))})`;
+  await visit({ init, asks: 0 }, gets({ windows: '9.9.9' }));
+  await visit({}, async (page) => {
+    const stored = await page.evaluate(() => Object.entries(sessionStorage).map(([k, v]) => [k, JSON.parse(v).found]));
+    assert.deepEqual(stored, [['lily-launcher-downloads', Object.fromEntries(SYSTEMS.map((id) => [id, { tag: 'v0.1.1', name: NAMES[id], size: BYTES[id], sums: true }]))]]);
+  });
+});
+test('works without URL.canParse, as in Safari on macOS 11 and 12', () => visit({ init: () => { delete URL.canParse; } }, gets(every('0.1.1'))));
 test('storage that throws does no harm', () => visit({
   init: () => Object.defineProperty(window, 'sessionStorage', { get() { throw new DOMException('no', 'SecurityError'); } }),
 }, allLiveBut('none')));
@@ -255,7 +337,7 @@ for (const os of ['windows', 'android']) {
         // Compared with the real width: a page that is too wide makes phones zoom out, and all else with it.
         if (document.documentElement.scrollWidth > limit) out.push(`the page is ${document.documentElement.scrollWidth} wide`);
         for (const e of document.body.querySelectorAll('*')) {
-          if (e.closest('.pond, .sprite, .skip, .verb, pre code')) continue;
+          if (e.closest('.pond, .sprite, .skip, .verb, .unseen, pre code')) continue;
           const box = e.getBoundingClientRect(), style = getComputedStyle(e);
           if (box.width && (box.right > limit + 0.5 || box.left < -0.5)) out.push(`${e.tagName}.${e.className} from ${box.left} to ${box.right}`);
           if (style.display !== 'inline' && !e.matches('pre, .shot, .hero, main, footer') && e.scrollWidth > e.clientWidth + 1) out.push(`${e.tagName}.${e.className} is too full`);
@@ -270,21 +352,22 @@ for (const os of ['windows', 'android']) {
     }));
   }
 }
-for (const width of [320, 390, 480, 641, 1000, 1301, 1440]) test(`nothing jumps when the answer arrives, ${width} px`, () => {
+for (const [os, answer] of [['windows', good()], ['macos', [release('0.1.2', noMac, { sums: false }), release('0.1.1')]]])
+for (const width of [320, 390, 480, 641, 1000, 1301, 1440]) test(`nothing jumps when the answer arrives, ${width} px, ${os}`, () => {
   let pending;
   const init = () => {
     window.jumps = 0;
     new PerformanceObserver((list) => list.getEntries().forEach((e) => { window.jumps += e.value; })).observe({ type: 'layout-shift', buffered: true });
   };
-  return visit({ api: (route) => { pending = route; }, waitFor: 'load', init, viewport: { width, height: 800 } }, async (page) => {
+  return visit({ api: (route) => { pending = route; }, waitFor: 'load', init, agent: AGENTS[os], viewport: { width, height: 800 } }, async (page) => {
     await page.evaluate(() => document.fonts.ready);
-    const measure = () => page.evaluate(() => [...document.querySelectorAll('main *:not(.verb, .verb *, .detail)')].map((e) => {
+    const measure = () => page.evaluate(() => [...document.querySelectorAll('main *:not(.verb, .verb *, .detail, [data-sums] *)')].map((e) => {
       const box = e.getBoundingClientRect();
       return [box.top, box.height];
     }));
     await allFallback(page);
     const before = await measure();
-    await json(good())(pending);
+    await json(answer)(pending);
     await page.waitForFunction(() => document.querySelector('[data-verb]').textContent === 'Download');
     const moved = (await measure()).filter((box, i) => String(box) !== String(before[i]));
     assert.equal(moved.length, 0, `${moved.length} elements moved, the first to ${moved[0]}`);
@@ -474,15 +557,19 @@ test('no version, address or mail in what is published', () => {
   browser = await chromium.launch();
   const wanted = tests.filter((t) => t.name.includes(process.argv[2] ?? ''));
   let failed = 0;
-  for (const { name, run } of wanted) {
-    try {
-      await run();
-      console.log(`ok    ${name}`);
-    } catch (error) {
-      failed++;
-      console.log(`FAIL  ${name}\n      ${String(error.message).split('\n').join('\n      ')}`);
+  const results = [];
+  const queue = [...wanted.entries()];
+  // Each test has a browser context of its own, so they do not notice each other.
+  await Promise.all(Array.from({ length: Math.min(4, os.availableParallelism()) }, async () => {
+    for (let next; (next = queue.shift());) {
+      const [i, { name, run }] = next;
+      results[i] = await (async () => run())().then(() => `ok    ${name}`, (error) => {
+        failed++;
+        return `FAIL  ${name}\n      ${String(error.message).split('\n').join('\n      ')}`;
+      });
     }
-  }
+  }));
+  console.log(results.join('\n'));
   await browser.close();
   served.server.close();
   console.log(`\n${wanted.length - failed} of ${wanted.length} passed`);

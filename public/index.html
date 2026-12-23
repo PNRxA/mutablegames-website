@@ -73,21 +73,21 @@
 
       <ul class="systems" id="download">
         <li data-system="windows">
-          <a class="button" data-asset="-windows-x86_64.zip" href="https://github.com/PNRxA/lily-launcher/releases/latest">
+          <a class="button" href="https://github.com/PNRxA/lily-launcher/releases/latest">
             <svg aria-hidden="true"><use href="#arrow"/></svg>
             <span><span class="label"><span class="verb"><span data-verb>Get it</span> for </span>Windows</span> <span class="detail" data-detail>On the release page</span></span>
           </a>
           <p class="needs">Windows 10 or later, 64-bit <span class="file">…-windows-x86_64.zip</span></p>
         </li>
         <li data-system="macos">
-          <a class="button" data-asset="-macos-universal.zip" href="https://github.com/PNRxA/lily-launcher/releases/latest">
+          <a class="button" href="https://github.com/PNRxA/lily-launcher/releases/latest">
             <svg aria-hidden="true"><use href="#arrow"/></svg>
             <span><span class="label"><span class="verb"><span data-verb>Get it</span> for </span>macOS</span> <span class="detail" data-detail>On the release page</span></span>
           </a>
           <p class="needs">macOS 11 or later <span class="file">…-macos-universal.zip</span></p>
         </li>
         <li data-system="linux">
-          <a class="button" data-asset="-linux-x86_64.tar.gz" href="https://github.com/PNRxA/lily-launcher/releases/latest">
+          <a class="button" href="https://github.com/PNRxA/lily-launcher/releases/latest">
             <svg aria-hidden="true"><use href="#arrow"/></svg>
             <span><span class="label"><span class="verb"><span data-verb>Get it</span> for </span>Linux</span> <span class="detail" data-detail>On the release page</span></span>
           </a>
@@ -95,6 +95,7 @@
         </li>
       </ul>
       <p class="aside">Windows and macOS will probably warn you at the first start. <a href="#first-start">Here is why, and what to do</a>.</p>
+      <p class="aside older" data-older>For macOS, the file may be in an <a href="https://github.com/PNRxA/lily-launcher/releases">older release</a>.</p>
     </div>
 
     <figure class="shot">
@@ -190,22 +191,25 @@
 
   <section class="check wrap" id="check" aria-labelledby="check-title">
     <h2 id="check-title">Check your download</h2>
-    <p class="intro">Download <a data-asset="SHA256SUMS" href="https://github.com/PNRxA/lily-launcher/releases/latest">SHA256SUMS</a> from the same release into the same folder, open a terminal there and run the command for your system.</p>
+    <p class="intro">Put the list <em>SHA256SUMS</em> from the same release into the same folder, open a terminal there and run the command for your system. If your file is not in the list yet, this check cannot tell you anything about it.</p>
     <dl>
       <div>
         <dt>Windows, in PowerShell</dt>
-        <dd><pre tabindex="0" aria-label="Command for Windows"><code>Get-FileHash lily-launcher-*-windows-x86_64.zip
+        <dd><p><a data-sums="windows" href="https://github.com/PNRxA/lily-launcher/releases/latest">Checksums<span class="unseen"> for Windows</span> (<span data-from>release page</span>)</a></p>
+        <pre tabindex="0" aria-label="Command for Windows"><code>Get-FileHash lily-launcher-*-windows-x86_64.zip
 Get-Content SHA256SUMS</code></pre>
         The hash has to be the one next to the file’s name in the list. Capital or small letters make no difference.</dd>
       </div>
       <div>
         <dt>macOS</dt>
-        <dd><pre tabindex="0" aria-label="Command for macOS"><code>shasum -a 256 --ignore-missing -c SHA256SUMS</code></pre>
+        <dd><p><a data-sums="macos" href="https://github.com/PNRxA/lily-launcher/releases/latest">Checksums<span class="unseen"> for macOS</span> (<span data-from>release page</span>)</a></p>
+        <pre tabindex="0" aria-label="Command for macOS"><code>shasum -a 256 --ignore-missing -c SHA256SUMS</code></pre>
         It has to say <samp>OK</samp> after the file’s name. If Safari unpacked the zip by itself, look for the zip in the Bin.</dd>
       </div>
       <div>
         <dt>Linux</dt>
-        <dd><pre tabindex="0" aria-label="Command for Linux"><code>sha256sum --ignore-missing -c SHA256SUMS</code></pre>
+        <dd><p><a data-sums="linux" href="https://github.com/PNRxA/lily-launcher/releases/latest">Checksums<span class="unseen"> for Linux</span> (<span data-from>release page</span>)</a></p>
+        <pre tabindex="0" aria-label="Command for Linux"><code>sha256sum --ignore-missing -c SHA256SUMS</code></pre>
         It has to say <samp>OK</samp> after the file’s name.</dd>
       </div>
     </dl>
@@ -222,7 +226,7 @@ Get-Content SHA256SUMS</code></pre>
     <h2>Files and source</h2>
     <ul class="links">
       <li><a href="https://github.com/PNRxA/lily-launcher/releases">All releases</a></li>
-      <li><a data-asset="SHA256SUMS" href="https://github.com/PNRxA/lily-launcher/releases/latest">Checksums</a></li>
+      <li><a href="#check">Checksums</a></li>
       <li><a href="https://github.com/PNRxA/lily-launcher">Source of the launcher</a></li>
       <li><a href="https://github.com/PNRxA/mutablegames-website">Source of this page</a></li>
     </ul>

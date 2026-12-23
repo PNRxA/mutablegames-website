@@ -5,9 +5,13 @@ starts [PNRxA](https://github.com/PNRxA)'s games.
 
 It is static: what is in `public/` is served as it is. There is no build step and there are no dependencies.
 
-The download links lead to the latest release on GitHub. `public/site.js` asks GitHub which version that is, and then
-points them straight at its files. So a new release of the launcher needs no change here, as long as its files are named
-as before. If GitHub does not answer, or without scripts, the links open the release page.
+The download links open the latest release on GitHub. `public/site.js` asks GitHub for the list of releases, and then
+points each link straight at the newest file for that system, with the checksums of the same release. So a release may
+come out before its Mac file is there: Mac users get the one before until then. Drafts and prereleases do not count.
+
+A new release of the launcher needs no change here, as long as its tag is a version like `v1.2.3` and its files are named
+as before. If GitHub does not answer, or without scripts, the links open the release page, and Mac users are told that
+their file may be in an older release.
 
 ## Preview and tests
 
