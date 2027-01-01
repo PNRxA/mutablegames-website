@@ -25,19 +25,29 @@ make its answers up.
 
 ## Adding a game
 
-1. Copy a card in the list under *The games* in `public/index.html`, in the order of the launcher's `games.toml`, with
+1. Add its cover to `GAMES` in `tools/assets.py`, and four to six pictures of it to `GALLERIES`, and run
+   `tools/assets.py .. covers games`. That also makes `img/<page>/og.jpg`, for shared links.
+2. Copy a card in the list under *The games* in `public/index.html`, in the order of the launcher's `games.toml`, with
    the title and the tagline from there.
-2. Add its cover to `COVERS` in `tools/assets.py` and run that, or put 16:9 pictures, 480 and 960 wide, in
-   `public/img/` by hand.
-3. Add the title to the list in `tests/test.js`.
+3. Copy the folder of a game in `public/games/` and rewrite it. All of them are built alike, by hand. Say only what the
+   released game has, and describe each picture in its `alt`. In `public/style.css`, give the page a colour, `--own`.
+4. Link to it under *The other games* on the other pages, and add it to `public/sitemap.xml`.
+5. Put its cover into `tools/og.html` and run `node tools/og.js`.
+6. Add it to `GAMES` in `tests/test.js`.
 
 A changed picture reaches people who have seen the old one within a day. Under a new name it does so at once.
 
+The pages of the games never ask GitHub, so their footer says something else than that of the home page.
+
 ## Where things come from
 
-The fonts, covers, icons and the screenshot are from the launcher's repository. `tools/assets.py` converts them, and
-draws the lily as an SVG the way the launcher's `tools/art.py` paints it. `tools/og.js` takes the picture for shared
-links, `public/img/og.jpg`. The colours are those of the launcher.
+The fonts, covers, icons and the screenshot are from the launcher's repository, and the pictures of the games from
+theirs. `tools/assets.py` converts them, with all those repositories in one folder, and draws the lily as an SVG the way
+the launcher's `tools/art.py` paints it. `tools/og.js` takes the picture for shared links, `public/img/og.jpg`. The
+colours are those of the launcher.
+
+Lanterns Below and Knellwake have no pictures of play in their repositories. Theirs are from the released
+games for Linux, with the games' own test bots playing, and are kept in `tools/captured/`. New ones go there too.
 
 [Fraunces](public/fonts/Fraunces-OFL.txt) and [Nunito](public/fonts/Nunito-OFL.txt) are under the SIL Open Font License.
 

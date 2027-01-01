@@ -19,6 +19,16 @@ const SIZES = { windows: '5.8 MB', macos: '11.3 MB', linux: '7.7 MB' };
 const TITLES = { windows: 'Windows', macos: 'macOS', linux: 'Linux' };
 const SYSTEMS = Object.keys(NAMES);
 
+// In the order of the launcher's games.toml: the name of the page, the repository, the title and the tagline.
+const GAMES = [
+  ['lanterns-below', 'coop-action-rpg', 'Lanterns Below', 'Side-view co-op action RPG: tight melee platforming and loot.'],
+  ['tumblefire', 'tumblefire', 'Tumblefire', 'A physics-based party shooter for two to eight round fellows.'],
+  ['hearthmoor', 'hearthmoor', 'Hearthmoor', 'A pixel-art civilisation manager set in one shared, persistent world.'],
+  ['dassie-bay', 'dassie-bay', 'Dassie Bay', 'A cozy multiplayer life sim shared by dinosaurs, seals and hyraxes.'],
+  ['tusk-and-tide', 'tusk-and-tide', 'Tusk & Tide', 'A deckbuilding roguelike for one to four mountain climbers.'],
+  ['knellwake', 'knellwake', 'Knellwake', 'A co-op action RPG in live 3D pixel art: wake the bells, lay the dead to rest.'],
+].map(([slug, repo, title, tagline]) => ({ url: `/games/${slug}/`, slug, repo, title, tagline }));
+
 const CHROME = 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0';
 const AGENTS = {
   windows: `Mozilla/5.0 (Windows NT 10.0; Win64; x64) ${CHROME} Safari/537.36`,
@@ -329,28 +339,45 @@ test('storage that throws does no harm', () => visit({
 
 // Looks
 
+const WIDTHS = [320, 390, 768, 1000, 1440, 2560];
+async function fits(page, width) {
+  const found = await page.evaluate((limit) => {
+    const out = [];
+    // Compared with the real width: a page that is too wide makes phones zoom out, and all else with it.
+    if (document.documentElement.scrollWidth > limit) out.push(`the page is ${document.documentElement.scrollWidth} wide`);
+    for (const e of document.body.querySelectorAll('*')) {
+      if (e.closest('.pond, .sprite, .skip, .verb, .unseen, pre code')) continue;
+      const box = e.getBoundingClientRect(), style = getComputedStyle(e);
+      if (box.width && (box.right > limit + 0.5 || box.left < -0.5)) out.push(`${e.tagName}.${e.className} from ${box.left} to ${box.right}`);
+      if (style.display !== 'inline' && !e.matches('pre, .shot, .hero, main, footer') && e.scrollWidth > e.clientWidth + 1) out.push(`${e.tagName}.${e.className} is too full`);
+    }
+    return out;
+  }, width);
+  assert.deepEqual(found, [], `${width} px`);
+  if (width >= 390) assert.equal(await page.evaluate(() => {
+    const h1 = document.querySelector('h1');
+    return Math.round(h1.offsetHeight / parseFloat(getComputedStyle(h1).lineHeight));
+  }), 1, `lines of the headline at ${width} px`);
+}
 for (const os of ['windows', 'android']) {
-  for (const width of [320, 390, 768, 1000, 1440, 2560]) {
-    test(`${width} px, ${os}: nothing sticks out or is cut off`, () => visit({ agent: AGENTS[os], viewport: { width, height: 800 } }, async (page) => {
-      const found = await page.evaluate((limit) => {
-        const out = [];
-        // Compared with the real width: a page that is too wide makes phones zoom out, and all else with it.
-        if (document.documentElement.scrollWidth > limit) out.push(`the page is ${document.documentElement.scrollWidth} wide`);
-        for (const e of document.body.querySelectorAll('*')) {
-          if (e.closest('.pond, .sprite, .skip, .verb, .unseen, pre code')) continue;
-          const box = e.getBoundingClientRect(), style = getComputedStyle(e);
-          if (box.width && (box.right > limit + 0.5 || box.left < -0.5)) out.push(`${e.tagName}.${e.className} from ${box.left} to ${box.right}`);
-          if (style.display !== 'inline' && !e.matches('pre, .shot, .hero, main, footer') && e.scrollWidth > e.clientWidth + 1) out.push(`${e.tagName}.${e.className} is too full`);
-        }
-        return out;
-      }, width);
-      assert.deepEqual(found, []);
-      if (width >= 390) assert.equal(await page.evaluate(() => {
-        const h1 = document.querySelector('h1');
-        return Math.round(h1.offsetHeight / parseFloat(getComputedStyle(h1).lineHeight));
-      }), 1, 'lines of the headline');
-    }));
+  for (const width of WIDTHS) {
+    test(`${width} px, ${os}: nothing sticks out or is cut off`, () => visit({ agent: AGENTS[os], viewport: { width, height: 800 } }, (page) => fits(page, width)));
   }
+}
+for (const { url } of GAMES) {
+  test(`${url}: nothing sticks out or is cut off, at any width`, () => visit({ url, asks: 0 }, async (page) => {
+    for (const width of [...WIDTHS, 700, 860, 1100]) {
+      await page.setViewportSize({ width, height: 800 });
+      await fits(page, width);
+    }
+  }));
+}
+for (const width of [620, 768, 960, 1440]) {
+  test(`the tiles leave no hole in the last row, ${width} px`, () => visit({ viewport: { width, height: 800 } }, async (page) => {
+    const [list, last, before] = await page.evaluate(() => ['.library', '.library .more', '.library li:nth-last-child(2)'].map((s) => document.querySelector(s).getBoundingClientRect().toJSON()));
+    assert.ok(Math.abs(last.right - list.right) < 1, 'a hole at its right');
+    assert.ok(last.top < before.bottom || Math.abs(last.left - list.left) < 1, 'a hole at its left');
+  }));
 }
 for (const [os, answer] of [['windows', good()], ['macos', [release('0.1.2', noMac, { sums: false }), release('0.1.1')]]])
 for (const width of [320, 390, 480, 641, 1000, 1301, 1440]) test(`nothing jumps when the answer arrives, ${width} px, ${os}`, () => {
@@ -383,7 +410,7 @@ test('no motion for those who do not want any', async () => {
 
 // Accessibility
 
-for (const [url, os, asks] of [['/', 'windows', 1], ['/', 'android', 1], ['/404.html', 'windows', 0]]) {
+for (const [url, os, asks] of [['/', 'windows', 1], ['/', 'android', 1], ['/404.html', 'windows', 0], ...GAMES.map((g) => [g.url, 'windows', 0])]) {
   test(`contrast of all text, ${url} on ${os}`, () => visit({ url, agent: AGENTS[os], asks, reducedMotion: 'reduce' }, async (page) => {
     const { low, count } = await page.evaluate(() => {
       const parse = (c) => { const [r, g, b, a = 1] = c.match(/[\d.]+/g).map(Number); return [r, g, b, a]; };
@@ -417,11 +444,11 @@ for (const [url, os, asks] of [['/', 'windows', 1], ['/', 'android', 1], ['/404.
       return { low, count };
     });
     assert.deepEqual(low, []);
-    assert.ok(count > (url === '/' ? 60 : 2), `only ${count} texts`);
+    assert.ok(count > (url === '/404.html' ? 2 : url === '/' ? 60 : 50), `only ${count} texts`);
   }));
 }
-test('structure: titles, language, headings, names, pictures, landmarks', () => visit({}, async (page) => {
-  const found = await page.evaluate(() => {
+const structure = async (page) => {
+  const { levels, ...rest } = await page.evaluate(() => {
     const all = (s) => [...document.querySelectorAll(s)];
     const ids = all('[id]').map((e) => e.id);
     return {
@@ -441,15 +468,61 @@ test('structure: titles, language, headings, names, pictures, landmarks', () => 
       ].map((e) => e.outerHTML),
     };
   });
-  const { levels, ...rest } = found;
   levels.forEach((level, i) => assert.ok(level <= (levels[i - 1] ?? 0) + 1, 'a heading level is skipped'));
-  assert.deepEqual(rest, {
+  return rest;
+};
+test('structure: titles, language, headings, names, pictures, landmarks', () => visit({}, async (page) => {
+  assert.deepEqual(await structure(page), {
     title: 'Mutable Games', brand: 'Mutable Games', h1: ['Lily Launcher'], lang: 'en-GB',
-    games: ['Lanterns Below', 'Tumblefire', 'Hearthmoor', 'Dassie Bay', 'Tusk & Tide', 'More to come'],
+    games: ['Lanterns Below', 'Tumblefire', 'Hearthmoor', 'Dassie Bay', 'Tusk & Tide', 'Knellwake', 'More to come'],
     landmarks: [1, 1, 1, 1], twice: [], wrong: [],
   });
 }));
-test('keyboard: skip link first, own system next, focus always visible, code boxes reachable', () => visit({ agent: AGENTS.linux, viewport: { width: 320, height: 800 }, reducedMotion: 'reduce' }, async (page) => {
+for (const { url, slug, repo, title, tagline } of GAMES) {
+  test(`${url}: structure, words for other sites, links`, () => visit({ url, asks: 0 }, async (page) => {
+    assert.deepEqual(await structure(page), {
+      title: `${title} – Mutable Games`, brand: 'Mutable Games', h1: [title], lang: 'en-GB', games: [], landmarks: [1, 1, 1, 1], twice: [], wrong: [],
+    });
+    const found = await page.evaluate(() => {
+      const all = (s, name) => [...document.querySelectorAll(s)].map((e) => e.getAttribute(name));
+      const meta = (name) => document.querySelector(`meta[property="og:${name}"]`).content;
+      return {
+        lede: document.querySelector('.lede').textContent, canonical: document.querySelector('link[rel="canonical"]').href,
+        og: ['title', 'url', 'image', 'image:width', 'image:height'].map(meta), described: document.querySelector('meta[name="description"]').content.length,
+        button: all('.hero .button', 'href'), links: all('.hero .links a', 'href'), others: all('.others a', 'href'),
+        unnamed: [...document.querySelectorAll('main img[alt=""]')].filter((i) => !i.closest('.others a')).length,
+        scripts: document.scripts.length, cover: document.querySelector('.shot img').loading,
+        pictures: [...document.querySelectorAll('.gallery img')].map((i) => i.loading),
+        captions: [...document.querySelectorAll('.gallery figcaption')].filter((c) => c.textContent.trim()).length,
+      };
+    });
+    const { described, pictures, captions, ...rest } = found;
+    assert.deepEqual(rest, {
+      lede: tagline, canonical: `https://mutablegames.com${url}`,
+      og: [title, `https://mutablegames.com${url}`, `https://mutablegames.com/img/${slug}/og.jpg`, '1200', '630'],
+      button: ['/#download'], links: [`https://github.com/PNRxA/${repo}/releases`, `https://github.com/PNRxA/${repo}`],
+      others: GAMES.filter((g) => g.url !== url).map((g) => g.url), unnamed: 0, scripts: 0, cover: 'auto',
+    });
+    assert.ok(described > 60 && described < 170, `a description of ${described} letters`);
+    assert.ok(pictures.length >= 4, `${pictures.length} pictures`);
+    assert.ok(pictures.every((loading) => loading === 'lazy'), 'pictures far down are to wait');
+    assert.equal(captions, pictures.length);
+  }));
+}
+test('every card leads to the page of its game, wherever one clicks', () => visit({}, async (page) => {
+  const cards = await page.evaluate(() => [...document.querySelectorAll('.library li:not(.more)')].map((li) => ({
+    links: [...li.querySelectorAll('a')].map((a) => a.getAttribute('href')), title: li.querySelector('h3').textContent, tagline: li.querySelector('p').textContent,
+    reached: ['img', 'h3', 'p'].map((s) => {
+      const part = li.querySelector(s);
+      part.scrollIntoView({ behavior: 'instant', block: 'center' });
+      const box = part.getBoundingClientRect();
+      return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2).closest('a')?.getAttribute('href');
+    }),
+  })));
+  assert.deepEqual(cards, GAMES.map(({ url, title, tagline }) => ({ links: [url], title, tagline, reached: [url, url, url] })));
+}));
+/** Goes through the page with the Tab key, and sees to it that one always sees where one is. */
+async function tabThrough(page) {
   const stops = [];
   for (let i = 0; i < 60; i++) {
     await page.keyboard.press('Tab');
@@ -465,23 +538,39 @@ test('keyboard: skip link first, own system next, focus always visible, code box
     if (i === 0) assert.equal(stop.text, 'Skip to content');
   }
   assert.deepEqual(stops.filter((s) => !s.visible), []);
+  return stops;
+}
+test('keyboard: skip link first, own system next, focus always visible, code boxes reachable', () => visit({ agent: AGENTS.linux, viewport: { width: 320, height: 800 }, reducedMotion: 'reduce' }, async (page) => {
+  const stops = await tabThrough(page);
+  const cards = stops.filter((s) => GAMES.some((g) => g.title === s.text));
+  assert.deepEqual(cards.map((s) => s.text), GAMES.map((g) => g.title));
   assert.deepEqual(stops.filter((s) => s.text.startsWith('Download for')).map((s) => s.text.split(' ')[2]), ['Linux', 'Windows', 'macOS']);
   assert.equal(stops.filter((s) => s.tag === 'PRE').length, 3);
   await page.locator('.skip').focus();
   await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'main');
 }));
-test('targets are large enough', () => visit({ agent: AGENTS.android, viewport: { width: 320, height: 800 } }, async (page) => {
-  const small = await page.evaluate(() => [...document.querySelectorAll('.button, nav a, .links a, .brand')]
-    .map((a) => [a.textContent.trim(), a.getBoundingClientRect()]).filter(([, box]) => box.height < 43.5 || box.width < 43.5).map(([name, box]) => `${name}: ${box.width} × ${box.height}`));
-  assert.deepEqual(small, []);
+test('keyboard on the page of a game', () => visit({ url: GAMES[1].url, asks: 0, viewport: { width: 320, height: 800 }, reducedMotion: 'reduce' }, async (page) => {
+  const stops = await tabThrough(page);
+  assert.ok(stops.some((s) => s.text.startsWith('Get Lily Launcher')));
+  assert.deepEqual(stops.filter((s) => GAMES.some((g) => g.title === s.text)).length, GAMES.length - 1);
 }));
+for (const url of ['/', ...GAMES.map((g) => g.url)]) {
+  test(`targets are large enough, ${url}`, () => visit({ url, asks: url === '/' ? 1 : 0, agent: AGENTS.android, viewport: { width: 320, height: 800 } }, async (page) => {
+    const small = await page.evaluate(() => [...document.querySelectorAll('.button, nav a, .links a, .brand, .others a')]
+      .map((a) => [a.textContent.trim(), a.getBoundingClientRect()]).filter(([, box]) => box.height < 43.5 || box.width < 43.5).map(([name, box]) => `${name}: ${box.width} × ${box.height}`));
+    assert.deepEqual(small, []);
+  }));
+}
 
 // Files
 
 test('everything the pages refer to is there', async () => {
   const there = async (url, by) => assert.equal((await fetch(origin + url)).status, 200, `${by}: ${url}`);
-  for (const file of ['index.html', '404.html']) {
+  const home = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8');
+  const repos = ['lily-launcher', 'mutablegames-website', ...GAMES.map((g) => g.repo)].join('|');
+  const outside = new RegExp(`^https://(github\\.com/PNRxA(/(${repos})(/releases(/latest)?|/blob/main/docs/[A-Za-z]+\\.md|#[a-z-]+)?)?|mutablegames\\.com/(games/[a-z-]+/)?)$`);
+  for (const file of ['index.html', '404.html', ...GAMES.map((g) => `games/${g.slug}/index.html`)]) {
     const html = fs.readFileSync(path.join(PUBLIC, file), 'utf8');
     const all = (pattern) => [...html.matchAll(pattern)].map((m) => m[1]);
     const ids = new Set(all(/\sid="([^"]+)"/g));
@@ -490,14 +579,42 @@ test('everything the pages refer to is there', async () => {
     assert.ok(values.length > 3);
     for (const value of values) {
       if (value.startsWith('#')) assert.ok(ids.has(value.slice(1)), `${file}: ${value}`);
+      else if (value.startsWith('/#')) assert.ok(home.includes(` id="${value.slice(2)}"`), `${file}: ${value}`);
       else if (value.startsWith('/')) await there(value, file);
-      else assert.match(value, /^https:\/\/(github\.com\/PNRxA(\/(lily-launcher|mutablegames-website)(\/releases(\/latest)?)?)?|mutablegames\.com\/)$/, file);
+      else assert.match(value, outside, file);
     }
   }
   const css = fs.readFileSync(path.join(PUBLIC, 'style.css'), 'utf8');
   for (const [, url] of css.matchAll(/url\("([^"]+)"\)/g)) await there(url, 'style.css');
 });
-test('fonts and pictures arrive, in the size and shape that the page says', () => visit({}, async (page) => {
+test('the site map has every page, and nothing else', () => {
+  const listed = [...fs.readFileSync(path.join(PUBLIC, 'sitemap.xml'), 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  assert.deepEqual(listed, ['/', ...GAMES.map((g) => g.url)].map((url) => `https://mutablegames.com${url}`));
+  assert.deepEqual(fs.readdirSync(path.join(PUBLIC, 'games')).sort(), GAMES.map((g) => g.slug).sort());
+});
+test('without the slash at the end, one is led to the page', async () => {
+  for (const { url } of GAMES) {
+    const response = await fetch(origin + url.slice(0, -1), { redirect: 'manual' });
+    assert.deepEqual([response.status, response.headers.get('location')], [308, url]);
+  }
+});
+test('the pictures for shared links are JPEGs of 1200 × 630', () => visit({ url: '/404.html', asks: 0 }, async (page) => {
+  for (const url of ['/img/og.jpg', ...GAMES.map((g) => `/img/${g.slug}/og.jpg`)]) {
+    assert.equal((await fetch(origin + url)).headers.get('content-type'), 'image/jpeg', url);
+    assert.deepEqual(await page.evaluate(async (src) => {
+      const picture = Object.assign(new Image(), { src });
+      await picture.decode();
+      return [picture.naturalWidth, picture.naturalHeight];
+    }, url), [1200, 630], url);
+  }
+}));
+test('no picture of a game is too heavy', () => {
+  for (const { slug } of GAMES) for (const file of fs.readdirSync(path.join(PUBLIC, 'img', slug))) {
+    const { size } = fs.statSync(path.join(PUBLIC, 'img', slug, file));
+    assert.ok(size <= 256 * 1024, `${slug}/${file}: ${size}`);
+  }
+});
+for (const url of ['/', ...GAMES.map((g) => g.url)]) test(`fonts and pictures arrive, in the size and shape that the page says, ${url}`, () => visit({ url, asks: url === '/' ? 1 : 0 }, async (page) => {
   await page.evaluate(() => document.querySelectorAll('img').forEach((i) => { i.loading = 'eager'; }));
   await page.waitForLoadState('networkidle');
   const found = await page.evaluate(async () => {
@@ -536,17 +653,19 @@ test('headers', () => {
   assert.doesNotMatch(policy, /unsafe|\*|data:/);
   assert.equal(page['x-content-type-options'], 'nosniff');
   assert.ok(page['referrer-policy']);
-  for (const url of ['/', '/style.css', '/site.js']) assert.equal(headersFor(url)['cache-control'], 'public, max-age=0, must-revalidate');
+  for (const url of ['/', '/style.css', '/site.js', ...GAMES.map((g) => g.url)]) assert.equal(headersFor(url)['cache-control'], 'public, max-age=0, must-revalidate');
   for (const font of fs.readdirSync(path.join(PUBLIC, 'fonts')).filter((f) => f.endsWith('.woff2'))) {
     assert.match(font, /\.[0-9a-f]{8}\.woff2$/);
     assert.match(headersFor(`/fonts/${font}`)['cache-control'], /immutable/);
   }
+  for (const { url } of GAMES) assert.equal(headersFor(url)['content-security-policy'], policy);
   assert.doesNotMatch(headersFor('/img/lily.svg')['cache-control'], /immutable/);
 });
 test('no version, address or mail in what is published', () => {
   for (const file of fs.readdirSync(PUBLIC, { recursive: true }).filter((f) => /\.(html|js|css|xml|svg)$|robots|_headers/.test(f))) {
     const text = fs.readFileSync(path.join(PUBLIC, file), 'utf8');
     assert.doesNotMatch(text, /releases\/(download\/v?\d|tag)|lily-launcher-\d/, file);
+    if (file.endsWith('.html')) assert.doesNotMatch(text, /\bv?\d+\.\d+\.\d+\b/, file);
     assert.doesNotMatch(text, /\w@[\w-]+\.\w|\b\d{1,3}(\.\d{1,3}){3}\b/, file);
   }
 });
