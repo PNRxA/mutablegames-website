@@ -99,11 +99,65 @@
     </div>
 
     <figure class="shot">
-      <picture>
-        <source type="image/avif" sizes="(min-width: 1360px) 690px, (min-width: 1000px) 52vw, calc(100vw - 40px)" srcset="/img/library-800.avif 800w, /img/library-1200.avif 1200w, /img/library-1600.avif 1600w">
-        <img src="/img/library-1200.webp" sizes="(min-width: 1360px) 690px, (min-width: 1000px) 52vw, calc(100vw - 40px)" srcset="/img/library-800.webp 800w, /img/library-1200.webp 1200w, /img/library-1600.webp 1600w" width="1600" height="1147" alt="The launcher with five games: one to update, one being installed, two to play, one not released yet.">
-      </picture>
-      <figcaption>The releases in this picture are made up.</figcaption>
+      <!-- The launcher's window as it looks with every game in it. A picture, so nothing in it can be used. -->
+      <div class="window" role="img" aria-label="The launcher’s window. Each game has a card with its picture, what it is, and a button to install, update or play it.">
+        <div class="pond">
+          <svg class="pad"><use href="#pad"/></svg>
+          <svg class="pad"><use href="#pad"/></svg>
+          <svg class="pad"><use href="#pad"/></svg>
+        </div>
+        <div class="bar-top">
+          <img src="/img/lily.svg" width="58" height="52" alt="">
+          <strong>Lily Launcher</strong>
+          <small>1 update &nbsp;·&nbsp; checked just now</small>
+          <svg viewBox="-20 -20 40 40"><path d="M6.4 2A6.7 6.7 0 0 1 -5.8 3.3M-6.4 -2A6.7 6.7 0 0 1 5.8 -3.3"/><path class="solid" d="M-8.3 7.2L-7.8 .2L-2.1 4.1ZM8.3 -7.2L7.8 -.2L2.1 -4.1Z"/></svg>
+          <svg viewBox="-20 -20 40 40"><circle r="5.2"/><circle class="teeth" r="7.2"/></svg>
+        </div>
+        <div class="tiles">
+          <div class="tile">
+            <img src="/img/coop-action-rpg-640.webp" width="640" height="360" alt="">
+            <strong>Lanterns Below</strong>
+            <p>Side-view co-op action RPG: tight melee platforming and loot.</p>
+            <small class="news">An update is out</small>
+            <span class="do-update">Update</span><span class="do-play second">Play</span>
+          </div>
+          <div class="tile">
+            <img src="/img/tumblefire-480.webp" width="480" height="270" alt="">
+            <strong>Tumblefire</strong>
+            <p>A physics-based party shooter for two to eight round fellows.</p>
+            <small class="news">Downloading…</small>
+            <span class="bar">69%</span>
+          </div>
+          <div class="tile">
+            <img src="/img/hearthmoor-480.webp" width="480" height="270" alt="">
+            <strong>Hearthmoor</strong>
+            <p>A pixel-art civilisation manager set in one shared, persistent world.</p>
+            <small>Up to date</small>
+            <span class="do-play">Play</span>
+          </div>
+          <div class="tile">
+            <img src="/img/dassie-bay-480.webp" width="480" height="270" alt="">
+            <strong>Dassie Bay</strong>
+            <p>A cozy multiplayer life sim shared by dinosaurs, seals and hyraxes.</p>
+            <small>Up to date</small>
+            <span class="do-play">Play</span>
+          </div>
+          <div class="tile">
+            <img src="/img/tusk-and-tide-560.webp" width="560" height="315" alt="">
+            <strong>Tusk &amp; Tide</strong>
+            <p>A deckbuilding roguelike for one to four mountain climbers.</p>
+            <small>Up to date</small>
+            <span class="do-play">Play</span>
+          </div>
+          <div class="tile">
+            <img src="/img/knellwake-480.webp" width="480" height="270" alt="">
+            <strong>Knellwake</strong>
+            <p>A co-op action RPG in live 3D pixel art. Nobody has laid supper for the dead.</p>
+            <small>Ready to install</small>
+            <span class="do-install">Install</span>
+          </div>
+        </div>
+      </div>
       <img class="bloom" src="/img/lily.svg" width="184" height="164" alt="">
     </figure>
   </section>
@@ -144,8 +198,11 @@
       </li>
       <li>
         <img src="/img/knellwake-480.webp" srcset="/img/knellwake-480.webp 480w, /img/knellwake-960.webp 960w" sizes="(min-width: 1340px) 416px, (min-width: 960px) 32vw, (min-width: 620px) 47vw, calc(100vw - 40px)" width="960" height="540" alt="" loading="lazy" decoding="async">
-        <h3><a href="/games/knellwake/">Knellwake</a></h3>
-        <p>A co-op action RPG in live 3D pixel art: wake the bells, lay the dead to rest.</p>
+        <div class="name">
+          <h3><a href="/games/knellwake/" aria-describedby="knellwake-stage">Knellwake</a></h3>
+          <span class="stage" id="knellwake-stage">Alpha</span>
+        </div>
+        <p>A co-op action RPG in live 3D pixel art. Nobody has laid supper for the dead.</p>
       </li>
       <li class="more">
         <img src="/img/lily.svg" width="96" height="86" alt="" loading="lazy">

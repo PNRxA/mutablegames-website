@@ -26,7 +26,7 @@ const GAMES = [
   ['hearthmoor', 'hearthmoor', 'Hearthmoor', 'A pixel-art civilisation manager set in one shared, persistent world.'],
   ['dassie-bay', 'dassie-bay', 'Dassie Bay', 'A cozy multiplayer life sim shared by dinosaurs, seals and hyraxes.'],
   ['tusk-and-tide', 'tusk-and-tide', 'Tusk & Tide', 'A deckbuilding roguelike for one to four mountain climbers.'],
-  ['knellwake', 'knellwake', 'Knellwake', 'A co-op action RPG in live 3D pixel art: wake the bells, lay the dead to rest.'],
+  ['knellwake', 'knellwake', 'Knellwake', 'A co-op action RPG in live 3D pixel art. Nobody has laid supper for the dead.'],
 ].map(([slug, repo, title, tagline]) => ({ url: `/games/${slug}/`, slug, repo, title, tagline }));
 
 const CHROME = 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0';
@@ -509,6 +509,56 @@ for (const { url, slug, repo, title, tagline } of GAMES) {
     assert.equal(captions, pictures.length);
   }));
 }
+test('Knellwake is marked as alpha, beside its title and not in it, and no other game is', () => visit({}, async (page) => {
+  const stages = () => page.evaluate(() => [...document.querySelectorAll('.stage')].map((e) => [e.parentElement.querySelector('h1, h3').textContent, e.textContent, e.checkVisibility()]));
+  assert.deepEqual(await stages(), [['Knellwake', 'Alpha', true]]);
+  const link = page.getByRole('link', { name: 'Knellwake', exact: true });
+  assert.equal(await link.evaluate((a) => document.getElementById(a.getAttribute('aria-describedby')).textContent), 'Alpha');
+  for (const { url, title } of GAMES) {
+    await page.goto(origin + url);
+    assert.deepEqual(await stages(), title === 'Knellwake' ? [['Knellwake', 'Alpha', true]] : [], url);
+    const facts = await page.locator('.facts').textContent();
+    assert.equal(/Alpha\. It is early, and things will change\./.test(facts), title === 'Knellwake', url);
+  }
+}));
+test('Knellwake: every picture of the next update says that it is one', () => visit({ url: '/games/knellwake/', asks: 0 }, async (page) => {
+  const captions = (title) => page.locator(`section[aria-labelledby="${title}"] figcaption`).allTextContents();
+  const [now, next] = [await captions('seen-title'), await captions('next-title')];
+  assert.deepEqual([now.length, next.length], [4, 4]);
+  assert.ok(next.every((c) => c.startsWith('Next update: ')) && !now.some((c) => /update/i.test(c)));
+}));
+test('the launcher\'s window shows the same games as the cards, and is only a picture', () => visit({}, async (page) => {
+  const found = await page.evaluate(() => {
+    const read = (s, title) => [...document.querySelectorAll(s)].map((e) => [title, 'p'].map((t) => e.querySelector(t).textContent).concat(e.querySelector('img').getAttribute('src')));
+    const shown = document.querySelector('.window');
+    return {
+      tiles: read('.window .tile', 'strong'), cards: read('.library li:not(.more)', 'h3'),
+      role: shown.getAttribute('role'), named: shown.getAttribute('aria-label').length > 40, selectable: getComputedStyle(shown.querySelector('p')).userSelect,
+      controls: shown.querySelectorAll('a, button, input, [tabindex], h1, h2, h3, h4, [id]').length, late: shown.querySelectorAll('[loading="lazy"]').length,
+      numbers: shown.textContent.match(/v\d|\d\s*[KMG]B|\d[.,]\d/g),
+    };
+  });
+  const { tiles, cards, ...rest } = found;
+  assert.equal(tiles.length, GAMES.length);
+  assert.deepEqual(tiles, cards);
+  assert.deepEqual(rest, { role: 'img', named: true, selectable: 'none', controls: 0, late: 0, numbers: null });
+}));
+test('the launcher\'s window: no text is cut off and the flower covers no button, with one more game, too', () => visit({}, async (page) => {
+  for (const more of [false, true]) {
+    if (more) await page.evaluate(() => { const tile = document.querySelector('.tile'); tile.parentElement.append(tile.cloneNode(true)); });
+    for (const width of [...WIDTHS, 480, 560, 561]) {
+      await page.setViewportSize({ width, height: 800 });
+      const wrong = await page.evaluate(() => {
+        const edge = document.querySelector('.window').getBoundingClientRect(), flower = document.querySelector('.bloom').getBoundingClientRect();
+        const parts = [...document.querySelectorAll('.window :is(strong, p, small, .tile span)')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().top < edge.bottom);
+        const covered = (box) => box.right > flower.left && box.bottom > flower.top;
+        return parts.filter((e) => e.scrollWidth > e.clientWidth + 1 || (e.matches('p') && e.getBoundingClientRect().bottom > e.nextElementSibling.getBoundingClientRect().top + 1)
+          || (e.matches('span') && covered(e.getBoundingClientRect()))).map((e) => e.textContent);
+      });
+      assert.deepEqual(wrong, [], `${width} px${more ? ', one more game' : ''}`);
+    }
+  }
+}));
 test('every card leads to the page of its game, wherever one clicks', () => visit({}, async (page) => {
   const cards = await page.evaluate(() => [...document.querySelectorAll('.library li:not(.more)')].map((li) => ({
     links: [...li.querySelectorAll('a')].map((a) => a.getAttribute('href')), title: li.querySelector('h3').textContent, tagline: li.querySelector('p').textContent,
@@ -660,6 +710,12 @@ test('headers', () => {
   }
   for (const { url } of GAMES) assert.equal(headersFor(url)['content-security-policy'], policy);
   assert.doesNotMatch(headersFor('/img/lily.svg')['cache-control'], /immutable/);
+});
+test('no bells in what is said about Knellwake: it has none any more', () => {
+  for (const file of ['index.html', 'games/knellwake/index.html']) {
+    const text = fs.readFileSync(path.join(PUBLIC, file), 'utf8');
+    assert.doesNotMatch(text, /\b(bells?|toll(s|ed|ing)?|peal(s|ed|ing)?|belfr(y|ies)|clappers?)\b/i, file);
+  }
 });
 test('no version, address or mail in what is published', () => {
   for (const file of fs.readdirSync(PUBLIC, { recursive: true }).filter((f) => /\.(html|js|css|xml|svg)$|robots|_headers/.test(f))) {

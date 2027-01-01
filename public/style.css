@@ -139,7 +139,7 @@ main:focus { outline: none; }
 .hero { position: relative; z-index: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; padding-block: 28px 72px; }
 .hero .pond { inset: -110px calc(50% - 50vw) 0; mask-image: linear-gradient(#000 calc(100% - 110px), transparent); }
 /* The rings spread from under the flower. */
-.hero-rings { right: -146px; bottom: -14px; width: 420px; }
+.hero-rings { right: -150px; bottom: -57px; width: 420px; }
 .hero-pad-1 { left: -80px; bottom: -20px; width: 260px; }
 .hero-pad-2 { left: 79%; top: 24px; width: 170px; transform: scaleX(-1); }
 h1 { font-size: clamp(2.5rem, 13.2vw, 4.75rem); letter-spacing: -.015em; line-height: 1.05; }
@@ -227,22 +227,138 @@ html:not([data-os="mobile"]) .for-mobile, [data-os="mobile"] .for-unknown,
 }
 
 .shot { position: relative; }
-.shot picture img, .game .shot img {
+.window, .game .shot img {
   width: 100%;
   height: auto;
   border-radius: 14px;
   background: var(--card);
   box-shadow: 0 0 0 1px var(--line), 0 28px 60px rgb(0 0 0 / .45);
 }
-.shot figcaption { margin-top: 14px; padding-right: 116px; font-size: .9375rem; }
-.bloom { position: absolute; right: -6px; bottom: -34px; width: 112px; height: auto; }
+
+/* The launcher's window, after src/ui over there. --u is a pixel of it, and it is 1200 wide. */
+.window {
+  --u: .57px;
+  --faint: #7da295;
+  container-type: inline-size;
+  position: relative;
+  z-index: 0;
+  overflow: hidden;
+  aspect-ratio: 1200 / 870;
+  background: var(--pond) linear-gradient(var(--pond), var(--deep));
+  line-height: 1.38;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  forced-color-adjust: none;
+}
+/* With a third row, the window is as if one were about to scroll down to it. */
+.window:has(.tile:nth-child(7)) { aspect-ratio: 1200 / 1005; }
+@supports (width: 1cqi) { .window > * { --u: calc(100cqi / 1200); } }
+.window .pond { inset: 0; mask-image: none; }
+.window .pad { left: 56%; top: -1.5%; width: 12%; }
+.window .pad + .pad { left: -3%; top: 50%; width: 14%; transform: scaleX(-1); }
+.window .pad + .pad + .pad { left: 77%; top: 86%; width: 32%; }
+.window strong { overflow: hidden; color: var(--cream); font: 600 calc(21 * var(--u))/1.3 var(--serif); white-space: nowrap; }
+.window small { color: var(--faint); font-size: calc(14 * var(--u)); white-space: nowrap; }
+
+.bar-top {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-content: center;
+  align-items: center;
+  gap: calc(4 * var(--u)) calc(10 * var(--u));
+  height: calc(96 * var(--u));
+  padding: 0 calc(28 * var(--u)) calc(12 * var(--u));
+}
+.bar-top > :not(strong, small) { grid-row: 1 / span 2; }
+.bar-top img { width: calc(54 * var(--u)); height: auto; margin-right: calc(8 * var(--u)); }
+.bar-top svg { grid-column: 3; }
+.bar-top svg:last-child { grid-column: 4; }
+.bar-top strong { grid-column: 2; font-size: calc(27 * var(--u)); }
+.bar-top small { grid-column: 2; color: var(--soft); font-size: calc(14.5 * var(--u)); }
+.bar-top svg { width: calc(40 * var(--u)); border-radius: 25%; background: #18423a; fill: none; stroke: var(--soft); stroke-width: 2.2; }
+.bar-top .solid { fill: var(--soft); stroke: none; }
+.bar-top .teeth { stroke-width: 2.4; stroke-dasharray: 2.9 2.755; }
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(20 * var(--u));
+  padding-inline: calc(28 * var(--u));
+}
+.tile {
+  position: relative;
+  display: grid;
+  grid-template: calc(187 * var(--u)) calc(54 * var(--u)) calc(33 * var(--u)) calc(33 * var(--u)) calc(42 * var(--u)) / minmax(0, 1fr) minmax(0, 1fr) calc(42 * var(--u));
+  column-gap: calc(8 * var(--u));
+  height: calc(367 * var(--u));
+  padding-inline: calc(18 * var(--u));
+  overflow: hidden;
+  border-radius: calc(16 * var(--u));
+  background: var(--card);
+  box-shadow: 0 calc(5 * var(--u)) calc(16 * var(--u)) rgb(0 0 0 / .28);
+  outline: 1px solid rgb(255 243 230 / .1);
+  outline-offset: -1px;
+}
+.tile > * { grid-column: 1 / -1; }
+.tile img { width: calc(100% + 36 * var(--u)); max-width: none; height: calc(187 * var(--u)); margin-left: calc(-18 * var(--u)); object-fit: cover; object-position: 50% 30%; }
+.tile strong { align-self: center; }
+.tile p { margin-top: calc(-10 * var(--u)); font-size: calc(14.5 * var(--u)); }
+.tile small { display: flex; align-items: center; height: calc(30 * var(--u)); gap: calc(7 * var(--u)); }
+.tile small::before { content: ""; flex: none; width: calc(7 * var(--u)); height: calc(9 * var(--u)); background: currentcolor; clip-path: circle(calc(3.5 * var(--u))); }
+.tile .news { color: var(--leaf); }
+.tile span, .tile::after {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(7 * var(--u));
+  grid-row: 5;
+  border-radius: calc(10 * var(--u));
+  background-color: var(--pink);
+  color: var(--ink);
+  font-size: calc(15.5 * var(--u));
+  font-weight: 800;
+}
+.tile span { grid-column: span 1; }
+.tile span:only-of-type { grid-column: 1 / 3; }
+.tile::after { content: "•••"; grid-column: 3; background-color: #18423a; color: var(--soft); font-size: calc(10 * var(--u)); }
+.tile span::before { content: ""; width: calc(13 * var(--u)); height: calc(13 * var(--u)); background: currentcolor; }
+.tile .do-play::before { clip-path: polygon(18% 4%, 95% 50%, 18% 96%); }
+.tile .second { background-color: var(--raised); color: var(--cream); }
+.tile .do-update { background-color: var(--leaf); }
+.tile .do-update::before { clip-path: polygon(50% 3%, 90% 43%, 80% 53%, 57% 30%, 57% 94%, 43% 94%, 43% 30%, 20% 53%, 10% 43%); }
+.tile .do-install { background-color: var(--cream); }
+.tile .do-install::before { clip-path: polygon(43% 2%, 57% 2%, 57% 50%, 72% 35%, 82% 45%, 50% 77%, 50% 86%, 86% 86%, 86% 99%, 14% 99%, 14% 86%, 50% 86%, 50% 77%, 18% 45%, 28% 35%, 43% 50%); }
+/* As far along as its text says. */
+.tile .bar { position: relative; background: #4b775c linear-gradient(90deg, transparent 69%, var(--deep) 0); box-shadow: inset 0 0 0 1px rgb(143 214 160 / .35); color: var(--cream); }
+.tile .bar::before { position: absolute; right: calc(16 * var(--u)); width: calc(8 * var(--u)); height: calc(8 * var(--u)); background: var(--soft); clip-path: polygon(10% 0, 50% 40%, 90% 0, 100% 10%, 60% 50%, 100% 90%, 90% 100%, 50% 60%, 10% 100%, 0 90%, 40% 50%, 0 10%); }
+
+/* Too small for three columns: two, with only what can be read there, and cut off where one would scroll. */
+@media (max-width: 560px) {
+  .window, .window:has(.tile:nth-child(7)) { aspect-ratio: 640 / 820; }
+  @supports (width: 1cqi) { .window > * { --u: calc(100cqi / 640); } }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: calc(22 * var(--u)); }
+  .tile { grid-template: calc(160 * var(--u)) calc(52 * var(--u)) 0 0 calc(50 * var(--u)) / repeat(2, minmax(0, 1fr)); height: calc(282 * var(--u)); }
+  .tile img { height: calc(160 * var(--u)); }
+  .tile p, .tile small, .tile::after { display: none; }
+  .tile span:only-of-type { grid-column: 1 / -1; }
+  .tile strong { font-size: calc(27 * var(--u)); }
+  .tile span { font-size: calc(21 * var(--u)); }
+  .bar-top { padding-inline: calc(22 * var(--u)); height: calc(104 * var(--u)); }
+  .bar-top img { width: calc(66 * var(--u)); }
+  .bar-top strong { font-size: calc(34 * var(--u)); }
+  .bar-top small { font-size: calc(21 * var(--u)); }
+  .bar-top svg { width: calc(52 * var(--u)); }
+}
+
+/* Over the edge of the window in the picture, below its buttons. */
+.bloom { position: absolute; right: -6px; top: 96.5%; width: 92px; height: auto; }
 
 @media (min-width: 1000px) {
   .hero { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(36px, 5vw, 76px); align-items: center; padding-block: 36px 120px; }
   .hero h1 { font-size: clamp(3.25rem, 5.4vw, 4.9375rem); }
-  .shot figcaption { padding-right: 190px; }
-  .bloom { right: -18px; bottom: -62px; width: clamp(128px, 12.8vw, 184px); }
-  .hero-rings { right: calc(50% - min(660px, 50vw - 20px) - 376px); bottom: -32px; width: 900px; }
+  .bloom { right: -18px; width: clamp(116px, 10.5vw, 150px); }
+  .hero-rings { right: calc(50% - min(660px, 50vw - 20px) - 391px); bottom: -84px; width: 900px; }
   .hero-pad-1 { left: 24%; bottom: 0; width: 300px; }
   .hero-pad-2 { left: 40%; top: 20px; width: 220px; }
 }
@@ -251,6 +367,10 @@ html:not([data-os="mobile"]) .for-mobile, [data-os="mobile"] .for-unknown,
 .does { display: grid; gap: 16px 40px; padding-block: 24px 88px; }
 .does p { max-width: 36em; color: var(--cream); font-size: clamp(1.1875rem, 1.05rem + .6vw, 1.4375rem); line-height: 1.6; }
 .intro { max-width: 44rem; margin-top: 14px; }
+
+/* How far along a game is, as a word beside its title */
+.name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; }
+.stage { color: var(--cream); font-weight: 800; line-height: 1; }
 
 /* Games: the library as it is in the launcher */
 .games { padding-bottom: 96px; }
@@ -264,7 +384,8 @@ html:not([data-os="mobile"]) .for-mobile, [data-os="mobile"] .for-unknown,
 }
 .library li::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--line); border-radius: inherit; pointer-events: none; }
 .library img { width: 100%; height: auto; aspect-ratio: 16 / 9; }
-.library h3 { margin: 20px 22px 0; }
+.library h3, .library .name { margin: 20px 22px 0; }
+.library .name h3 { margin: 0; }
 .library p { margin: 6px 22px 0; line-height: 1.5; }
 .library a { color: inherit; text-decoration-color: transparent; }
 /* The whole card leads where its title does. */

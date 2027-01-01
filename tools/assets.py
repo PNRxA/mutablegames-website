@@ -3,7 +3,7 @@
 
     pip install pillow fonttools brotli
     tools/assets.py ..                  # everything
-    tools/assets.py .. covers games     # or only some of: fonts icons covers games library
+    tools/assets.py .. covers games     # or only some of: fonts icons covers games
 
 The results are committed; this is only needed to change them, and other versions of Pillow may pack the same
 pictures a little differently. Prints the names of the fonts and the measures of their stand-ins, both of which
@@ -34,8 +34,10 @@ GALLERIES = {
     "hearthmoor": ("hearthmoor/docs/images", "coastal-city winter-night building lobby"),
     "dassie-bay": ("dassie-bay/docs/images", "friends hot-springs baobab autumn sunken-garden long-plank"),
     "tusk-and-tide": ("tusk-and-tide/docs/screenshots", "lobby avalanche king-of-the-deep boneyard council story"),
-    "knellwake": ("captured", "gatehouse-brother-osk fight-sisters-graveyard boss-the-wheelbearer rowanfall-drovers coop-orchards-peal boss-old-harrow"),
+    "knellwake": ("captured", "wheelbearer orchard graveyard old-harrow farm_lights farm_lane farm_fight pouring"),
 }
+# The part of a picture that is shown, where it is not all: left, top, right, bottom. Here without the bar at the foot.
+CROPS = {("knellwake", "graveyard"): (240, 4, 1904, 940), ("knellwake", "old-harrow"): (240, 4, 1904, 940)}
 
 
 def fonts(assets):
@@ -124,18 +126,25 @@ def enlarged(picture, scale):
 def pixels(picture, out, name):
     """Pixel art: as it was drawn, and twice and thrice as large, until it is at least 1280 wide."""
     for scale in range(1, -(-1280 // picture.width) + 1):
-        enlarged(picture, scale).save(out / f"{name}-{picture.width * scale}.webp", lossless=True, quality=100, **WEBP)
+        large, file = enlarged(picture, scale), out / f"{name}-{picture.width * scale}.webp"
+        large.save(file, lossless=True, quality=100, **WEBP)
+        if file.stat().st_size > 256 * 1024:
+            lossy(large, file, 90)
+
+
+def lossy(picture, file, quality):
+    """As good as it gets in 250 KB."""
+    picture.save(file, quality=quality, **WEBP)
+    while file.stat().st_size > 250_000:
+        quality -= 4
+        picture.save(file, quality=quality, **WEBP)
 
 
 def painted(picture, out, name, widths, quality=80):
     """Everything that is not made of whole pixels."""
     for width in widths:
         small = picture.resize((width, width * 9 // 16), Image.LANCZOS) if width != picture.width else picture
-        file, left = out / f"{name}-{width}.webp", quality
-        small.save(file, quality=left, **WEBP)
-        while file.stat().st_size > 250_000:
-            left -= 4
-            small.save(file, quality=left, **WEBP)
+        lossy(small, out / f"{name}-{width}.webp", quality)
 
 
 def covers(launcher):
@@ -161,27 +170,21 @@ def games(checkouts):
         for name in names.split():
             source = next((TOOLS / "captured" / page if folder == "captured" else checkouts / folder).glob(f"{name}.*"))
             shot = Image.open(source).convert("RGB")
-            half = shot.resize((shot.width // 2, shot.height // 2), Image.NEAREST)
-            if not ImageChops.difference(enlarged(half, 2), shot).getbbox():
-                pixels(half, out, name)
+            shot = shot.crop(CROPS.get((page, name), (0, 0, *shot.size)))
+            for scale in (2, 3):
+                drawn = shot.resize((shot.width // scale, shot.height // scale), Image.NEAREST)
+                if drawn.width * scale == shot.width and not ImageChops.difference(enlarged(drawn, scale), shot).getbbox():
+                    pixels(drawn, out, name)
+                    break
             else:  # its letters or lights are finer than its pixels
                 painted(shot, out, name, (min(shot.width, 1280) // 2, min(shot.width, 1280)), 86)
-
-
-def library(launcher):
-    shot = Image.open(launcher / "docs/library.png").convert("RGB")
-    for width in (800, 1200, 1600):
-        size = (width, round(width * shot.height / shot.width))
-        small = shot.resize(size, Image.LANCZOS)
-        small.save(PUBLIC / f"img/library-{width}.avif", quality=62, speed=2)
-        small.save(PUBLIC / f"img/library-{width}.webp", quality=82, **WEBP)
 
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(__doc__)
-    checkouts, parts = Path(sys.argv[1]), sys.argv[2:] or ["fonts", "icons", "covers", "games", "library"]
+    checkouts, parts = Path(sys.argv[1]), sys.argv[2:] or ["fonts", "icons", "covers", "games"]
     launcher = checkouts / "lily-launcher"
     for part in parts:
         {"fonts": lambda: fonts(launcher / "assets"), "icons": lambda: icons(launcher), "covers": lambda: covers(launcher),
-         "games": lambda: games(checkouts), "library": lambda: library(launcher)}[part]()
+         "games": lambda: games(checkouts)}[part]()
