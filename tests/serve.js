@@ -1,4 +1,5 @@
-// Serves public/ the way Cloudflare does: with the headers of public/_headers, and 404.html for what is not there.
+// Serves public/ the way Cloudflare does: with the headers of public/_headers, 404.html for what is not there, and
+// a redirect from /games/tumblefire to /games/tumblefire/.
 // By itself it is a preview: node tests/serve.js [port]
 'use strict';
 const fs = require('node:fs');
@@ -9,7 +10,7 @@ const PUBLIC = path.join(__dirname, '..', 'public');
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml', '.svg': 'image/svg+xml', '.png': 'image/png',
-  '.ico': 'image/x-icon', '.webp': 'image/webp', '.avif': 'image/avif', '.woff2': 'font/woff2',
+  '.ico': 'image/x-icon', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.avif': 'image/avif', '.woff2': 'font/woff2',
 };
 
 function readRules() {
@@ -41,6 +42,10 @@ function start(port = 0) {
     const { pathname } = new URL(request.url, 'http://localhost');
     let file = path.join(PUBLIC, path.normalize(decodeURIComponent(pathname)));
     if (pathname.endsWith('/')) file = path.join(file, 'index.html');
+    else if (file.startsWith(PUBLIC) && fs.existsSync(path.join(file, 'index.html'))) {
+      response.writeHead(308, { ...headersFor(pathname), location: `${pathname}/` }).end();
+      return;
+    }
     let status = 200;
     if (pathname === '/_headers' || !file.startsWith(PUBLIC) || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
       file = path.join(PUBLIC, '404.html');
