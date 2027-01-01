@@ -98,7 +98,7 @@ main:focus { outline: none; }
   color: var(--ink);
   font-weight: 800;
 }
-.skip:not(:focus) { transform: translateY(-80px); }
+.skip:not(:focus) { transform: translateY(calc(-100% - 20px)); }
 .skip:hover { color: var(--ink); }
 
 /* Water */
@@ -335,7 +335,9 @@ html:not([data-os="mobile"]) .for-mobile, [data-os="mobile"] .for-unknown,
 
 /* Too small for three columns: two, with only what can be read there, and cut off where one would scroll. */
 @media (max-width: 560px) {
-  .window, .window:has(.tile:nth-child(7)) { aspect-ratio: 640 / 820; }
+  /* Apart: a browser without :has() drops the whole rule. */
+  .window { aspect-ratio: 640 / 820; }
+  .window:has(.tile:nth-child(7)) { aspect-ratio: 640 / 820; }
   @supports (width: 1cqi) { .window > * { --u: calc(100cqi / 640); } }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: calc(22 * var(--u)); }
   .tile { grid-template: calc(160 * var(--u)) calc(52 * var(--u)) 0 0 calc(50 * var(--u)) / repeat(2, minmax(0, 1fr)); height: calc(282 * var(--u)); }
@@ -480,7 +482,7 @@ footer p { max-width: 44rem; margin-top: 8px; font-size: .9375rem; }
 .tusk-and-tide { --own: #72dfc8; }
 .knellwake { --own: #f09482; }
 .game .hero .ring { stroke: var(--own); }
-.game .hero h1 { font-size: clamp(2.125rem, 10.8vw, 4rem); }
+.game .hero h1 { font-size: clamp(min(2.125rem, 17vw), 10.8vw, 4rem); }
 .get { margin-top: 28px; }
 .game .aside { margin-top: 12px; }
 .get .button { width: fit-content; }
@@ -515,7 +517,7 @@ footer p { max-width: 44rem; margin-top: 8px; font-size: .9375rem; }
 @media (min-width: 860px) { .facts div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); column-gap: 20px; } .facts dd { grid-column: 2; } }
 @media (min-width: 1000px) {
   .game .hero { padding-bottom: 96px; }
-  .game .hero h1 { font-size: clamp(2.75rem, 4.7vw, 4rem); }
+  .game .hero h1 { font-size: clamp(min(2.75rem, 7.5vw), 4.7vw, min(4rem, 100px)); }
   .play .wrap { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 1100px) { .features { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -533,5 +535,5 @@ footer p { max-width: 44rem; margin-top: 8px; font-size: .9375rem; }
   .ring-4 { animation-delay: 2.4s; }
   @keyframes ripple { 45% { opacity: .32; } }
 }
-@media (prefers-reduced-motion: reduce) { .button, .library li:has(a) { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .button { transition: none; } .library li:has(a) { transition: none; } }
 @media (forced-colors: active) { .button { border: 2px solid; } }

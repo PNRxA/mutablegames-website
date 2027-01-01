@@ -474,7 +474,7 @@ const structure = async (page) => {
 test('structure: titles, language, headings, names, pictures, landmarks', () => visit({}, async (page) => {
   assert.deepEqual(await structure(page), {
     title: 'Mutable Games', brand: 'Mutable Games', h1: ['Lily Launcher'], lang: 'en-GB',
-    games: ['Lanterns Below', 'Tumblefire', 'Hearthmoor', 'Dassie Bay', 'Tusk & Tide', 'Knellwake', 'More to come'],
+    games: [...GAMES.map((g) => g.title), 'More to come'],
     landmarks: [1, 1, 1, 1], twice: [], wrong: [],
   });
 }));
@@ -552,7 +552,7 @@ test('the launcher\'s window: no text is cut off and the flower covers no button
         const edge = document.querySelector('.window').getBoundingClientRect(), flower = document.querySelector('.bloom').getBoundingClientRect();
         const parts = [...document.querySelectorAll('.window :is(strong, p, small, .tile span)')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().top < edge.bottom);
         const covered = (box) => box.right > flower.left && box.bottom > flower.top;
-        return parts.filter((e) => e.scrollWidth > e.clientWidth + 1 || (e.matches('p') && e.getBoundingClientRect().bottom > e.nextElementSibling.getBoundingClientRect().top + 1)
+        return parts.filter((e) => e.scrollWidth > e.clientWidth + 1 || (e.matches('p') && e.scrollHeight > e.clientHeight + 1)
           || (e.matches('span') && covered(e.getBoundingClientRect()))).map((e) => e.textContent);
       });
       assert.deepEqual(wrong, [], `${width} px${more ? ', one more game' : ''}`);

@@ -33,7 +33,8 @@ make its answers up.
    and the small one of the card's pictures. Its button is `do-play`, `do-update` or `do-install`.
 4. Copy the folder of a game in `public/games/` and rewrite it. All of them are built alike, by hand. Say only what the
    released game has, and describe each picture in its `alt`. In `public/style.css`, give the page a colour, `--own`.
-5. Link to it under *The other games* on the other pages, and add it to `public/sitemap.xml`.
+5. Link to it under *The other games* on the other pages, set the number of columns of `.others ul` in `public/style.css`
+   to suit, and add it to `public/sitemap.xml`.
 6. Put its cover into `tools/og.html` and run `node tools/og.js`.
 7. Add it to `GAMES` in `tests/test.js`.
 
@@ -53,7 +54,7 @@ the games' own test bots playing. They are kept in `tools/captured/`, and new on
 cut to the part above the bar at the foot of the screen: `CROPS` in `tools/assets.py`. Its other six are from the branch
 `screenshots` of [its repository](https://github.com/PNRxA/knellwake/tree/screenshots), commit 5a41c64, under the MIT
 License. `farm_lights`, `farm_lane`, `farm_fight` and `pouring` show its next update, and the page says so: move them up
-to the other pictures once it is out.
+to the other pictures once it is out, and replace `wheelbearer`, which shows an attack that the update changes.
 
 The launcher's window on the home page is no picture but HTML, `.window`, and its sizes and colours are from `src/ui/` of
 the launcher. It names no versions and no sizes, so it only changes with the games or with the launcher's looks.
